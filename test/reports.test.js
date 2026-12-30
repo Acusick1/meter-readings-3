@@ -15,3 +15,22 @@ test('sites report totals each site, biggest first', () => {
   ]);
   assert.equal(text, ['Site    kWh', 'Office  100', 'Depot   50'].join('\n'));
 });
+
+test('monthly report: last reading in the month minus the last one before it', () => {
+  const text = runReport('monthly', [
+    r('M1', 'Depot', '2026-10-05', 100),
+    r('M1', 'Depot', '2026-10-20', 110),
+    r('M1', 'Depot', '2026-11-03', 125),
+    r('M1', 'Depot', '2026-11-28', 140),
+    r('M1', 'Depot', '2027-01-10', 150.5),
+  ]);
+  assert.equal(
+    text,
+    [
+      'Meter  Site   Month    kWh',
+      'M1     Depot  2026-10  10',
+      'M1     Depot  2026-11  30',
+      'M1     Depot  2027-01  10.5',
+    ].join('\n'),
+  );
+});

@@ -1,4 +1,4 @@
-import { round, usageByMeter } from './aggregate.js';
+import { monthlyUsage, round, usageByMeter } from './aggregate.js';
 
 export function table(headings, rows) {
   const all = [headings, ...rows].map((row) => row.map(String));
@@ -26,6 +26,13 @@ const BUILDERS = {
       rows: [...totals]
         .map(([site, used]) => [site, round(used)])
         .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    };
+  },
+
+  monthly(readings) {
+    return {
+      headings: ['Meter', 'Site', 'Month', 'kWh'],
+      rows: monthlyUsage(readings).map((m) => [m.meter, m.site, m.month, m.used]),
     };
   },
 };
