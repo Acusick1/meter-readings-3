@@ -53,9 +53,16 @@ const BUILDERS = {
 
 export const REPORT_NAMES = Object.keys(BUILDERS);
 
-export function runReport(name, readings) {
+/**
+ * Run a report and render it as text. `site` keeps only that site's rows; it
+ * filters the finished rows rather than the readings, so a report like
+ * `missing` still judges "latest month" against the whole file.
+ */
+export function runReport(name, readings, { site } = {}) {
   const { headings, rows } = BUILDERS[name](readings);
-  return table(headings, rows);
+  const siteColumn = headings.indexOf('Site');
+  const kept = site === undefined ? rows : rows.filter((row) => row[siteColumn] === site);
+  return table(headings, kept);
 }
 
 // Kept for callers that pick a report by name and want table text.

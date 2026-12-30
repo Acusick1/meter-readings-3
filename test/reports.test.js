@@ -69,3 +69,29 @@ test('spikes report: latest daily use more than double the earlier average', () 
     ['Meter  Site   Earlier kWh/day  Latest kWh/day', 'M1     Depot  1                3'].join('\n'),
   );
 });
+
+test('site option keeps only that site', () => {
+  const readings = [
+    r('M1', 'Depot', '2026-11-01', 0),
+    r('M1', 'Depot', '2026-12-01', 10),
+    r('M2', 'Office', '2026-11-01', 0),
+    r('M2', 'Office', '2026-12-01', 20),
+  ];
+  assert.equal(runReport('sites', readings, { site: 'Depot' }), ['Site   kWh', 'Depot  10'].join('\n'));
+  assert.equal(
+    runReport('usage', readings, { site: 'Office' }),
+    ['Meter  Site    From        To          kWh', 'M2     Office  2026-11-01  2026-12-01  20'].join('\n'),
+  );
+});
+
+test('missing report still uses the latest month of the whole file when filtered by site', () => {
+  const readings = [
+    r('M1', 'Depot', '2026-11-01', 0),
+    r('M2', 'Office', '2026-12-01', 0),
+    r('M3', 'Office', '2026-10-01', 0),
+  ];
+  assert.equal(
+    runReport('missing', readings, { site: 'Depot' }),
+    ['Meter  Site   Last read', 'M1     Depot  2026-11-01'].join('\n'),
+  );
+});
