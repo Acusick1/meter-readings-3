@@ -48,3 +48,24 @@ test('missing report lists meters not read in the latest month, with their last 
     ['Meter  Site    Last read', 'M2     Depot   2026-11-15', 'M3     Office  2026-09-01'].join('\n'),
   );
 });
+
+test('spikes report: latest daily use more than double the earlier average', () => {
+  const text = runReport('spikes', [
+    // 20 kWh over 20 days, then 15 kWh in 5 days: 1/day -> 3/day.
+    r('M1', 'Depot', '2026-11-01', 0),
+    r('M1', 'Depot', '2026-11-11', 10),
+    r('M1', 'Depot', '2026-11-21', 20),
+    r('M1', 'Depot', '2026-11-26', 35),
+    // Exactly double is not a spike: 1/day -> 2/day.
+    r('M2', 'Depot', '2026-11-01', 0),
+    r('M2', 'Depot', '2026-11-11', 10),
+    r('M2', 'Depot', '2026-11-16', 20),
+    // Too few readings to judge.
+    r('M3', 'Depot', '2026-11-01', 0),
+    r('M3', 'Depot', '2026-11-02', 100),
+  ]);
+  assert.equal(
+    text,
+    ['Meter  Site   Earlier kWh/day  Latest kWh/day', 'M1     Depot  1                3'].join('\n'),
+  );
+});
