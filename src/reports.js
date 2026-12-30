@@ -1,4 +1,4 @@
-import { usageByMeter } from './aggregate.js';
+import { round, usageByMeter } from './aggregate.js';
 
 export function table(headings, rows) {
   const all = [headings, ...rows].map((row) => row.map(String));
@@ -6,12 +6,38 @@ export function table(headings, rows) {
   return all.map((row) => row.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
 }
 
-// Report name -> function taking the trusted readings and returning text.
-export const REPORTS = {
+// Report name -> function taking the trusted readings and returning
+// { headings, rows }.
+const BUILDERS = {
   usage(readings) {
-    return table(
-      ['Meter', 'Site', 'From', 'To', 'kWh'],
-      usageByMeter(readings).map((u) => [u.meter, u.site, u.from, u.to, u.used]),
-    );
+    return {
+      headings: ['Meter', 'Site', 'From', 'To', 'kWh'],
+      rows: usageByMeter(readings).map((u) => [u.meter, u.site, u.from, u.to, u.used]),
+    };
+  },
+
+  sites(readings) {
+    const totals = new Map();
+    for (const u of usageByMeter(readings)) {
+      totals.set(u.site, (totals.get(u.site) ?? 0) + u.used);
+    }
+    return {
+      headings: ['Site', 'kWh'],
+      rows: [...totals]
+        .map(([site, used]) => [site, round(used)])
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+    };
   },
 };
+
+export const REPORT_NAMES = Object.keys(BUILDERS);
+
+export function runReport(name, readings) {
+  const { headings, rows } = BUILDERS[name](readings);
+  return table(headings, rows);
+}
+
+// Kept for callers that pick a report by name and want table text.
+export const REPORTS = Object.fromEntries(
+  REPORT_NAMES.map((name) => [name, (readings) => runReport(name, readings)]),
+);
