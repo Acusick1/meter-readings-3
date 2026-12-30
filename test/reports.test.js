@@ -34,3 +34,17 @@ test('monthly report: last reading in the month minus the last one before it', (
     ].join('\n'),
   );
 });
+
+test('missing report lists meters not read in the latest month, with their last read date', () => {
+  const text = runReport('missing', [
+    r('M1', 'Depot', '2026-11-30', 100),
+    r('M1', 'Depot', '2026-12-01', 110),
+    r('M2', 'Depot', '2026-10-31', 5),
+    r('M2', 'Depot', '2026-11-15', 7),
+    r('M3', 'Office', '2026-09-01', 1),
+  ]);
+  assert.equal(
+    text,
+    ['Meter  Site    Last read', 'M2     Depot   2026-11-15', 'M3     Office  2026-09-01'].join('\n'),
+  );
+});

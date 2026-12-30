@@ -40,3 +40,12 @@ export function monthlyUsage(readings) {
   }
   return rows;
 }
+
+/** Meters with no reading in the latest month that has any reading at all. */
+export function missingInLatestMonth(readings) {
+  const latest = readings.reduce((max, r) => (r.date > max ? r.date : max), '').slice(0, 7);
+  return [...byMeter(readings)]
+    .map(([meter, list]) => ({ meter, site: list.at(-1).site, lastRead: list.at(-1).date }))
+    .filter((m) => !m.lastRead.startsWith(latest))
+    .sort((a, b) => a.meter.localeCompare(b.meter));
+}
