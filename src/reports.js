@@ -6,6 +6,16 @@ export function table(headings, rows) {
   return all.map((row) => row.map((cell, i) => cell.padEnd(widths[i])).join('  ').trimEnd()).join('\n');
 }
 
+export function csv(headings, rows) {
+  const cell = (value) => {
+    const text = String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return [headings, ...rows].map((row) => row.map(cell).join(',')).join('\n');
+}
+
+export const FORMATS = { table, csv };
+
 // Report name -> function taking the trusted readings and returning
 // { headings, rows }.
 const BUILDERS = {
@@ -56,13 +66,14 @@ export const REPORT_NAMES = Object.keys(BUILDERS);
 /**
  * Run a report and render it as text. `site` keeps only that site's rows; it
  * filters the finished rows rather than the readings, so a report like
- * `missing` still judges "latest month" against the whole file.
+ * `missing` still judges "latest month" against the whole file. `format` is
+ * a key of FORMATS.
  */
-export function runReport(name, readings, { site } = {}) {
+export function runReport(name, readings, { site, format = 'table' } = {}) {
   const { headings, rows } = BUILDERS[name](readings);
   const siteColumn = headings.indexOf('Site');
   const kept = site === undefined ? rows : rows.filter((row) => row[siteColumn] === site);
-  return table(headings, kept);
+  return FORMATS[format](headings, kept);
 }
 
 // Kept for callers that pick a report by name and want table text.

@@ -95,3 +95,14 @@ test('missing report still uses the latest month of the whole file when filtered
     ['Meter  Site   Last read', 'M1     Depot  2026-11-01'].join('\n'),
   );
 });
+
+test('csv format gives a header row and comma-separated values, quoting where needed', () => {
+  const readings = [
+    r('M1', 'Depot "North"', '2026-11-01', 0),
+    r('M1', 'Depot "North"', '2026-12-01', 12.5),
+  ];
+  assert.equal(
+    runReport('usage', readings, { format: 'csv' }),
+    ['Meter,Site,From,To,kWh', 'M1,"Depot ""North""",2026-11-01,2026-12-01,12.5'].join('\n'),
+  );
+});
