@@ -57,3 +57,22 @@ test('missing takes the latest month from every row in the file, held back or no
   );
   assert.equal(stdout, 'Meter  Site   Last read\nM1     Depot  2026-11-01\nM2     Depot  2026-11-15\n');
 });
+
+test('a file with a single reading', async (t) => {
+  const single = ['M1,Depot,2026-11-15,100'];
+  const expected = {
+    usage: 'Meter  Site   From        To          kWh\nM1     Depot  2026-11-15  2026-11-15  0\n',
+    sites: 'Site   kWh\nDepot  0\n',
+    monthly: 'Meter  Site   Month    kWh\nM1     Depot  2026-11  0\n',
+    missing: 'Meter  Site  Last read\n', // read in the file's latest month
+    spikes: 'Meter  Site  Earlier kWh/day  Latest kWh/day\n', // fewer than three readings
+  };
+  for (const [report, stdout] of Object.entries(expected)) {
+    await t.test(report, () => {
+      const result = run(single, '--report', report);
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(result.stdout, stdout);
+      assert.equal(result.stderr, '1 readings used, 0 held back\n');
+    });
+  }
+});
