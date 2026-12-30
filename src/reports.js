@@ -75,8 +75,3 @@ export function runReport(name, readings, { site, format = 'table' } = {}) {
   const kept = site === undefined ? rows : rows.filter((row) => row[siteColumn] === site);
   return FORMATS[format](headings, kept);
 }
-
-// Kept for callers that pick a report by name and want table text.
-export const REPORTS = Object.fromEntries(
-  REPORT_NAMES.map((name) => [name, (readings) => runReport(name, readings)]),
-);
