@@ -17,6 +17,17 @@ export function usageByMeter(readings) {
     .sort((a, b) => a.meter.localeCompare(b.meter));
 }
 
+/** Units used per site (the sum of its meters' usage), biggest first. */
+export function usageBySite(readings) {
+  const totals = new Map();
+  for (const u of usageByMeter(readings)) {
+    totals.set(u.site, (totals.get(u.site) ?? 0) + u.used);
+  }
+  return [...totals]
+    .map(([site, used]) => ({ site, used: round(used) }))
+    .sort((a, b) => b.used - a.used || a.site.localeCompare(b.site));
+}
+
 export function round(value) {
   return Math.round(value * 100) / 100;
 }
@@ -41,9 +52,13 @@ export function monthlyUsage(readings) {
   return rows;
 }
 
-/** Meters with no reading in the latest month that has any reading at all. */
-export function missingInLatestMonth(readings) {
-  const latest = readings.reduce((max, r) => (r.date > max ? r.date : max), '').slice(0, 7);
+/** The latest month (YYYY-MM) with any reading. */
+export function latestMonth(readings) {
+  return readings.reduce((max, r) => (r.date > max ? r.date : max), '').slice(0, 7);
+}
+
+/** Meters with no reading in `latest` (YYYY-MM), by default the readings' latest month. */
+export function missingInLatestMonth(readings, latest = latestMonth(readings)) {
   return [...byMeter(readings)]
     .map(([meter, list]) => ({ meter, site: list.at(-1).site, lastRead: list.at(-1).date }))
     .filter((m) => !m.lastRead.startsWith(latest))
@@ -54,7 +69,7 @@ export function missingInLatestMonth(readings) {
  * Meters whose latest interval used more than twice as much per day as all
  * their earlier intervals together. Needs at least three readings.
  */
-export function spikes(readings) {
+export function spikingMeters(readings) {
   return [...byMeter(readings)]
     .filter(([, list]) => list.length >= 3)
     .map(([meter, list]) => {

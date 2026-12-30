@@ -1,4 +1,10 @@
-import { missingInLatestMonth, monthlyUsage, round, spikes, usageByMeter } from './aggregate.js';
+import {
+  missingInLatestMonth,
+  monthlyUsage,
+  spikingMeters,
+  usageByMeter,
+  usageBySite,
+} from './aggregate.js';
 
 export function table(headings, rows) {
   const all = [headings, ...rows].map((row) => row.map(String));
@@ -16,62 +22,50 @@ export function csv(headings, rows) {
 
 export const FORMATS = { table, csv };
 
-// Report name -> function taking the trusted readings and returning
-// { headings, rows }.
+// Each report: its headings, the items it finds in the trusted readings (each
+// with a `site`), and how one item becomes a row.
 const BUILDERS = {
-  usage(readings) {
-    return {
-      headings: ['Meter', 'Site', 'From', 'To', 'kWh'],
-      rows: usageByMeter(readings).map((u) => [u.meter, u.site, u.from, u.to, u.used]),
-    };
+  usage: {
+    headings: ['Meter', 'Site', 'From', 'To', 'kWh'],
+    items: usageByMeter,
+    row: (u) => [u.meter, u.site, u.from, u.to, u.used],
   },
-
-  sites(readings) {
-    const totals = new Map();
-    for (const u of usageByMeter(readings)) {
-      totals.set(u.site, (totals.get(u.site) ?? 0) + u.used);
-    }
-    return {
-      headings: ['Site', 'kWh'],
-      rows: [...totals]
-        .map(([site, used]) => [site, round(used)])
-        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
-    };
+  sites: {
+    headings: ['Site', 'kWh'],
+    items: usageBySite,
+    row: (s) => [s.site, s.used],
   },
-
-  monthly(readings) {
-    return {
-      headings: ['Meter', 'Site', 'Month', 'kWh'],
-      rows: monthlyUsage(readings).map((m) => [m.meter, m.site, m.month, m.used]),
-    };
+  monthly: {
+    headings: ['Meter', 'Site', 'Month', 'kWh'],
+    items: monthlyUsage,
+    row: (m) => [m.meter, m.site, m.month, m.used],
   },
-
-  missing(readings) {
-    return {
-      headings: ['Meter', 'Site', 'Last read'],
-      rows: missingInLatestMonth(readings).map((m) => [m.meter, m.site, m.lastRead]),
-    };
+  missing: {
+    headings: ['Meter', 'Site', 'Last read'],
+    items: (readings, { latestMonth }) => missingInLatestMonth(readings, latestMonth),
+    row: (m) => [m.meter, m.site, m.lastRead],
   },
-
-  spikes(readings) {
-    return {
-      headings: ['Meter', 'Site', 'Earlier kWh/day', 'Latest kWh/day'],
-      rows: spikes(readings).map((m) => [m.meter, m.site, m.earlier, m.latest]),
-    };
+  spikes: {
+    headings: ['Meter', 'Site', 'Earlier kWh/day', 'Latest kWh/day'],
+    items: spikingMeters,
+    row: (m) => [m.meter, m.site, m.earlier, m.latest],
   },
 };
 
 export const REPORT_NAMES = Object.keys(BUILDERS);
 
 /**
- * Run a report and render it as text. `site` keeps only that site's rows; it
- * filters the finished rows rather than the readings, so a report like
- * `missing` still judges "latest month" against the whole file. `format` is
- * a key of FORMATS.
+ * Run a report and render it as text.
+ *
+ * - `site` keeps only that site's items. It filters what the report found, not
+ *   the readings, so `missing` still judges against the whole file.
+ * - `format` is a key of FORMATS.
+ * - `latestMonth` (YYYY-MM) is the latest month in the file, held-back rows
+ *   included. It defaults to the latest month of `readings`.
  */
-export function runReport(name, readings, { site, format = 'table' } = {}) {
-  const { headings, rows } = BUILDERS[name](readings);
-  const siteColumn = headings.indexOf('Site');
-  const kept = site === undefined ? rows : rows.filter((row) => row[siteColumn] === site);
-  return FORMATS[format](headings, kept);
+export function runReport(name, readings, { site, format = 'table', latestMonth } = {}) {
+  const { headings, items, row } = BUILDERS[name];
+  const found = items(readings, { latestMonth });
+  const kept = site === undefined ? found : found.filter((item) => item.site === site);
+  return FORMATS[format](headings, kept.map(row));
 }
